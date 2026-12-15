@@ -504,4 +504,6 @@ function M.setup(opts)
 	vim.keymap.set('n', '<leader>ar', M.toggle_repl, { desc = 'APL REPL' })
 end
 
+M.setup()
+
 return M
