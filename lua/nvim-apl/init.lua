@@ -1,6 +1,6 @@
 -- apl.lua: APL editing à la gnu-apl-mode (Emacs), backed by GNU APL.
 --   .<key>      (insert) APL glyph for <key> (e.g. .w -> ⍵, .r -> ⍴); ".." inserts "."
---   <leader>ak  toggle the keyboard layout (view only)
+--   <leader>ak  toggle the keyboard layout (view only; hover a key with the mouse for its GNU APL meaning)
 --   <leader>ai  toggle APL input in the current buffer
 --   <leader>ar  toggle the *gnu-apl* REPL window
 --   <leader>ae  run line (normal) / selection (visual); result shown as virtual lines
@@ -82,6 +82,110 @@ M.layout = [[
 ║  SHIFT      ║ z∇ ║ x∇ ║ c∇ ║ v∇ ║ b∇ ║ n∇ ║ m∇ ║ ,∇ ║ .∇ ║ /∇ ║  SHIFT   ║
 ╚═════════════╩════╩════╩════╩════╩════╩════╩════╩════╩════╩════╩══════════╝]]
 
+-- What each glyph does in GNU APL (APL2 conventions), shown when hovering the
+-- keyboard with the mouse. { monadic, dyadic } or { note = '...' }.
+-- "Not available" entries were checked against GNU APL (unknown character /
+-- SYNTAX ERROR when used).
+-- Glyphs from other dialects carry `dialects` = { { dialect, meaning }, ... }
+-- and `gnu` = what happens in GNU APL. Sources: APL Wiki and Dyalog docs.
+local NA_GNU = 'Not available (unknown character)'
+local NP_GNU = 'Not a primitive (SYNTAX ERROR if used)'
+local UNKNOWN = { { 'Other dialects', 'No documented meaning found' } }
+local NP = { gnu = NP_GNU }
+M.docs = {
+	['◊'] = { note = 'Statement separator: runs statements left to right' },
+	['¨'] = { note = 'Each (operator): f¨ applies f to every item' },
+	['⌶'] = { gnu = NP_GNU, dialects = {
+		{ 'Dyalog', 'I-Beam (operator): A⌶ calls system service number A' },
+		{ 'APL\\360', 'I-beam: numeric code giving system information' },
+	} },
+	['¯'] = { note = 'High minus: sign of a negative number, as in ¯3' },
+	['⍫'] = NP,
+	['<'] = { nil, 'Less than' },
+	['⍒'] = { 'Grade down: indices that sort ⍵ descending', 'Grade down using collating sequence ⍺' },
+	['≤'] = { nil, 'Less than or equal' },
+	['⍋'] = { 'Grade up: indices that sort ⍵ ascending', 'Grade up using collating sequence ⍺' },
+	['='] = { nil, 'Equal' },
+	['⌽'] = { 'Reverse along the last axis', 'Rotate ⍵ by ⍺ along the last axis' },
+	['≥'] = { nil, 'Greater than or equal' },
+	['⍉'] = { 'Transpose (reverse the axes)', 'Reorder the axes of ⍵ as given by ⍺' },
+	['>'] = { nil, 'Greater than' },
+	['⊖'] = { 'Reverse along the first axis', 'Rotate ⍵ by ⍺ along the first axis' },
+	['≠'] = { nil, 'Not equal' },
+	['⍟'] = { 'Natural logarithm', 'Logarithm of ⍵ in base ⍺' },
+	['∨'] = { nil, 'Or (GCD for non-booleans)' },
+	['⍱'] = { nil, 'Nor' },
+	['∧'] = { nil, 'And (LCM for non-booleans)' },
+	['⍲'] = { nil, 'Nand' },
+	['×'] = { 'Signum: ¯1, 0 or 1', 'Multiply' },
+	['!'] = { 'Factorial', 'Binomial: ways to pick ⍺ items out of ⍵' },
+	['÷'] = { 'Reciprocal', 'Divide' },
+	['⌹'] = { 'Matrix inverse', 'Matrix divide (solves linear systems)' },
+	['?'] = { 'Roll: random integer from 1 to ⍵', 'Deal: ⍺ distinct random integers from 1 to ⍵' },
+	['⍵'] = { note = 'Right argument inside a lambda {}' },
+	['⍹'] = { note = 'Right operand inside a lambda operator {}' },
+	['∊'] = { 'Enlist: every simple item, as a vector', 'Member: which items of ⍺ are in ⍵' },
+	['⍷'] = { nil, 'Find: marks where ⍺ starts inside ⍵' },
+	['⍴'] = { 'Shape: the dimensions of ⍵', 'Reshape ⍵ to dimensions ⍺' },
+	['∼'] = { 'Not', 'Without: ⍺ with the items of ⍵ removed' },
+	['⍨'] = { note = 'Commute (operator): ⍺ f⍨ ⍵ is ⍵ f ⍺; f⍨ ⍵ is ⍵ f ⍵' },
+	['↑'] = { 'First: the first item (not mix; mix is ⊃)', 'Take: first ⍺ items (last if ⍺ negative)' },
+	['¥'] = { gnu = NP_GNU, dialects = UNKNOWN },
+	['↓'] = { nil, 'Drop: ⍵ without its first ⍺ items (last if ⍺ negative)' },
+	['⍳'] = { 'Interval: 1 to ⍵ (with ⎕IO←1)', 'Index of: position of each ⍵ in ⍺' },
+	['⍸'] = { 'Where: indices of the 1s in ⍵', nil },
+	['○'] = { 'Pi times ⍵', 'Circular functions: ⍺ picks which (1 sin, 2 cos, 3 tan…)' },
+	['⍥'] = { gnu = NA_GNU, dialects = {
+		{ 'Dyalog 18.0+', 'Over (operator): ⍺ f⍥g ⍵ is (g ⍺) f (g ⍵)' },
+		{ 'NARS2000', 'Composition (operator)' },
+	} },
+	['⋆'] = { 'Exponential: e to the ⍵', 'Power: ⍺ to the ⍵' },
+	['⍣'] = { note = 'Power (operator): f⍣n ⍵ applies f n times' },
+	['←'] = { note = 'Assignment' },
+	['⍞'] = { note = 'Quote-quad: character input/output without newline' },
+	['→'] = { note = 'Branch (go to line) inside ∇ functions' },
+	['⍬'] = { note = 'Zilde: empty numeric vector' },
+	['⊢'] = { 'Same: ⍵', 'Right: ⍵' },
+	['⊣'] = { 'Returns ⍵ without printing it', 'Left: ⍺' },
+	['⍺'] = { note = 'Left argument inside a lambda {}' },
+	['⍶'] = { note = 'Left operand inside a lambda operator {}' },
+	['⌈'] = { 'Ceiling', 'Maximum' },
+	['⌊'] = { 'Floor', 'Minimum' },
+	['_'] = { note = 'Allowed in names' },
+	['∇'] = { note = 'Opens/closes a function definition (del editor)' },
+	['∆'] = { note = 'Allowed in names' },
+	['⍙'] = { note = 'Allowed in names' },
+	['∘'] = { note = 'Jot: ∘.f is outer product; f∘g composes' },
+	['⍤'] = { note = 'Rank (operator): f⍤k applies f to the rank-k cells' },
+	["'"] = { note = 'String delimiter' },
+	['⌺'] = { gnu = NA_GNU, dialects = {
+		{ 'Dyalog 16.0+', 'Stencil (operator): applies f to (overlapping) rectangular windows of ⍵' },
+	} },
+	['⎕'] = { note = 'Quad: input/output, and prefix of system names (⎕IO, ⎕TS…)' },
+	['⌷'] = { nil, 'Index: ⍺⌷⍵ selects from ⍵ by index ⍺' },
+	['⍎'] = { 'Execute: runs the string ⍵ as APL', nil },
+	['≡'] = { 'Depth: nesting level of ⍵', 'Match: 1 if ⍺ and ⍵ are identical' },
+	['⍕'] = { 'Format ⍵ as characters', 'Format with width/precision ⍺' },
+	['≢'] = { 'Tally: number of major cells', 'Not match' },
+	['⊂'] = { 'Enclose', 'Partition: splits ⍵ where ⍺ increases' },
+	['⊃'] = { 'Disclose (mix): nested vector → matrix', 'Pick: item ⍺ of ⍵' },
+	['χ'] = { gnu = 'Not a primitive', dialects = UNKNOWN },
+	['∩'] = { nil, 'Intersection' },
+	['⍧'] = { gnu = NA_GNU, dialects = UNKNOWN },
+	['∪'] = { 'Unique', 'Union' },
+	['⊥'] = { nil, 'Decode: evaluates ⍵ as digits in base ⍺' },
+	['£'] = { gnu = NP_GNU, dialects = UNKNOWN },
+	['⊤'] = { nil, 'Encode: represents ⍵ in base ⍺' },
+	['|'] = { 'Magnitude (absolute value)', 'Residue: ⍵ modulo ⍺' },
+	['⍝'] = { note = 'Comment: the rest of the line is ignored' },
+	['⍪'] = { 'Table: ⍵ as a one-column matrix', 'Catenate along the first axis' },
+	['⍀'] = { note = 'f⍀ scan along the first axis; ⍺⍀⍵ expand along the first axis' },
+	['⌿'] = { note = 'f⌿ reduce along the first axis; ⍺⌿⍵ replicate along the first axis' },
+	['⍠'] = { gnu = NA_GNU, dialects = {
+		{ 'Dyalog 13.0+', 'Variant (operator): f⍠opt sets an option of the function f' },
+	} },
+}
+
 local by_key, by_glyph = {}, {}
 for _, s in ipairs(M.symbols) do
 	by_key[s[3]] = s
@@ -142,7 +246,7 @@ end
 local kb = {}
 
 local function render()
-	local lines, marks = {}, {}
+	local lines, marks, cells = {}, {}, {}
 	for row, line in ipairs(vim.split(M.layout, '\n')) do
 		-- Replace every "<key>∇" with "<key><glyph>" and remember glyph positions.
 		local out, i = {}, 1
@@ -158,21 +262,119 @@ local function render()
 			local glyph = sym and sym[2] or ' '
 			local col = #table.concat(out)
 			table.insert(out, glyph)
-			if sym then table.insert(marks, { row - 1, col, col + #glyph }) end
+			if sym then
+				table.insert(marks, { row - 1, col, col + #glyph })
+				-- display columns (1-based) of the key char and its glyph, for hover
+				local dcol = vim.fn.strdisplaywidth(table.concat(out, '', 1, #out - 1))
+				table.insert(cells, { row = row, c1 = dcol, c2 = dcol + 1, sym = sym })
+			end
 			i = e + 1
 		end
 		lines[row] = table.concat(out)
 	end
-	return lines, marks
+	return lines, marks, cells
+end
+
+-- Hover help: while the keyboard is open, mouse moves over a key show what its
+-- glyph does in GNU APL. The keyboard window is not focusable, so getmousepos()
+-- does not report it: the hit test uses screen coordinates instead.
+
+local hover = { win = nil, buf = nil, sym = nil, saved_mme = nil }
+
+local function hover_close()
+	if hover.win and vim.api.nvim_win_is_valid(hover.win) then
+		vim.api.nvim_win_close(hover.win, true)
+	end
+	hover.win, hover.sym = nil, nil
+end
+
+local function doc_lines(sym)
+	local name, glyph, key = sym[1], sym[2], sym[3]
+	local lines = { ('%s  %s   (%s%s)'):format(glyph, name, M.prefix, key) }
+	local d = M.docs[glyph]
+	if not d then
+		table.insert(lines, 'No description')
+	elseif d.gnu then
+		for _, x in ipairs(d.dialects or {}) do
+			table.insert(lines, ('(%s) %s'):format(x[1], x[2]))
+		end
+		table.insert(lines, '(GNU APL) ' .. d.gnu)
+	elseif d.note then
+		table.insert(lines, d.note)
+	else
+		if d[1] then table.insert(lines, 'Monadic: ' .. d[1]) end
+		if d[2] then table.insert(lines, 'Dyadic:  ' .. d[2]) end
+	end
+	return lines
+end
+
+local function hover_show(sym, screencol)
+	if hover.sym == sym and hover.win and vim.api.nvim_win_is_valid(hover.win) then return end
+	hover_close()
+	local lines = doc_lines(sym)
+	local width = 0
+	for _, l in ipairs(lines) do width = math.max(width, vim.fn.strdisplaywidth(l)) end
+	if not (hover.buf and vim.api.nvim_buf_is_valid(hover.buf)) then
+		hover.buf = vim.api.nvim_create_buf(false, true)
+		vim.bo[hover.buf].bufhidden = 'hide'
+	end
+	vim.bo[hover.buf].modifiable = true
+	vim.api.nvim_buf_set_lines(hover.buf, 0, -1, false, lines)
+	vim.bo[hover.buf].modifiable = false
+	vim.api.nvim_buf_set_extmark(hover.buf, ns, 0, 0, { end_col = #sym[2], hl_group = 'AplGlyph' })
+	-- Just above the keyboard (its top border is at screen row kb_top, 1-based).
+	local kb_top = vim.fn.win_screenpos(kb.win)[1]
+	hover.win = vim.api.nvim_open_win(hover.buf, false, {
+		relative = 'editor',
+		width = width,
+		height = #lines,
+		row = math.max(0, kb_top - 1 - #lines - 2),
+		col = math.max(0, math.min(screencol - 1 - math.floor(width / 2), vim.o.columns - width - 2)),
+		style = 'minimal',
+		border = 'rounded',
+		focusable = false,
+		zindex = 70,
+	})
+	hover.sym = sym
+end
+
+local function on_mouse_move()
+	if not (kb.win and vim.api.nvim_win_is_valid(kb.win)) then return hover_close() end
+	local p = vim.fn.getmousepos()
+	local sp = vim.fn.win_screenpos(kb.win) -- top-left of the border, 1-based
+	local row, col = p.screenrow - sp[1], p.screencol - sp[2]
+	for _, c in ipairs(kb.cells or {}) do
+		if c.row == row and col >= c.c1 and col <= c.c2 then
+			return hover_show(c.sym, p.screencol)
+		end
+	end
+	hover_close()
+end
+
+local HOVER_MODES = { 'n', 'i', 'x', 's', 't' }
+
+local function hover_enable()
+	hover.saved_mme = vim.o.mousemoveevent
+	vim.o.mousemoveevent = true
+	vim.keymap.set(HOVER_MODES, '<MouseMove>', on_mouse_move, { desc = 'APL keyboard hover' })
+end
+
+local function hover_disable()
+	hover_close()
+	for _, m in ipairs(HOVER_MODES) do pcall(vim.keymap.del, m, '<MouseMove>') end
+	if hover.saved_mme ~= nil then vim.o.mousemoveevent = hover.saved_mme end
+	hover.saved_mme = nil
 end
 
 function M.show_keyboard()
 	if kb.win and vim.api.nvim_win_is_valid(kb.win) then
 		vim.api.nvim_win_close(kb.win, true)
 		kb.win = nil
+		hover_disable()
 		return
 	end
-	local lines, marks = render()
+	local lines, marks, cells = render()
+	kb.cells = cells
 	if not (kb.buf and vim.api.nvim_buf_is_valid(kb.buf)) then
 		kb.buf = vim.api.nvim_create_buf(false, true)
 		vim.bo[kb.buf].bufhidden = 'hide'
@@ -196,6 +398,7 @@ function M.show_keyboard()
 		title = ' APL keyboard — prefix "' .. M.prefix .. '" ',
 		title_pos = 'center',
 	})
+	hover_enable()
 end
 
 ---------------------------------------------------------------------------
@@ -212,6 +415,25 @@ local sess = { job = nil, queue = {}, current = nil, partial = '' }
 local repl = { buf = nil }
 local last = nil -- { lines, err, buf, mark }
 
+-- What an unclosed block in `lines` is waiting for: '∇' (function definition),
+-- '»»»' (multi-line «««…»»» string) or nil if everything is closed. An unclosed
+-- block would swallow the sentinel line and hang the queue.
+local function open_block(lines)
+	local dels, in_str = 0, false
+	for _, l in ipairs(lines) do
+		if in_str then
+			if l:find('»»»', 1, true) then in_str = false end
+		else
+			if l:match '^%s*∇' then dels = dels + 1 end
+			local s = l:find('«««', 1, true)
+			if s and not l:find('»»»', s + #'«««', true) then in_str = true end
+		end
+	end
+	if in_str then return '»»»' end
+	if dels % 2 == 1 then return '∇' end
+	return nil
+end
+
 local function is_error(lines)
 	for _, l in ipairs(lines) do
 		if l:match '^%u[%u ]* ERROR' then return true end
@@ -227,8 +449,15 @@ local function repl_buf()
 	vim.bo[buf].buftype = 'prompt'
 	vim.bo[buf].bufhidden = 'hide'
 	vim.fn.prompt_setprompt(buf, '      ')
+	-- Lines of an unclosed ∇ / ««« block wait here until the block is closed.
+	repl.pending = {}
 	vim.fn.prompt_setcallback(buf, function(text)
-		if text:match '%S' then M.send({ text }, { echo = false }) end
+		if #repl.pending == 0 and not text:match '%S' then return end
+		table.insert(repl.pending, text)
+		if open_block(repl.pending) then return end
+		local lines = repl.pending
+		repl.pending = {}
+		M.send(lines, { echo = false })
 	end)
 	M.enable(buf)
 	M.attach(buf, true)
@@ -247,6 +476,14 @@ local function repl_append(lines)
 end
 
 local start_next
+
+-- ⎕PW follows the usable width of the REPL window (or the current window if
+-- the REPL isn't visible). GNU APL defaults to 80 and wraps longer rows.
+local function wanted_pw()
+	local win = repl.buf and vim.fn.win_findbuf(repl.buf)[1] or vim.api.nvim_get_current_win()
+	local info = vim.fn.getwininfo(win)[1]
+	return math.max(30, info.width - info.textoff - 1)
+end
 
 local function finish(extra)
 	local req = sess.current
@@ -286,10 +523,13 @@ local function ensure_job()
 		return false
 	end
 	sess.partial = ''
+	sess.pw = nil
 	sess.job = vim.fn.jobstart(M.cmd, {
 		on_stdout = on_output,
 		on_stderr = on_output,
-		on_exit = function()
+		on_exit = function(job)
+			-- After a restart the old job exits late: don't reset the new session.
+			if job ~= sess.job then return end
 			sess.job = nil
 			sess.queue = {}
 			finish '[GNU APL exited]'
@@ -309,18 +549,20 @@ start_next = function()
 	if req.echo ~= false then
 		repl_append(vim.tbl_map(function(l) return '      ' .. l end, req.lines))
 	end
-	vim.fn.chansend(sess.job, table.concat(req.lines, '\n') .. "\n⍞←'" .. SENTINEL .. "'\n")
+	local pw = wanted_pw()
+	local pre = ''
+	if pw ~= sess.pw then
+		sess.pw = pw
+		pre = '⎕PW←' .. pw .. '\n'
+	end
+	vim.fn.chansend(sess.job, pre .. table.concat(req.lines, '\n') .. "\n⍞←'" .. SENTINEL .. "'\n")
 end
 
 --- Send lines to GNU APL. opts: { echo = bool, on_done = fn(out, err) }
 function M.send(lines, opts)
-	-- An unclosed ∇ definition would swallow the sentinel and hang the queue.
-	local dels = 0
-	for _, l in ipairs(lines) do
-		if l:match '^%s*∇' then dels = dels + 1 end
-	end
-	if dels % 2 == 1 then
-		vim.notify('APL: unbalanced ∇ in the code sent, not executed', vim.log.levels.WARN)
+	local open = open_block(lines)
+	if open then
+		vim.notify('APL: unclosed block in the code sent (missing ' .. open .. '), not executed', vim.log.levels.WARN)
 		return
 	end
 	opts = opts or {}
@@ -331,6 +573,7 @@ end
 function M.restart()
 	if sess.job then vim.fn.jobstop(sess.job) end
 	sess.job, sess.queue, sess.current = nil, {}, nil
+	repl.pending = {}
 	if repl.buf and vim.api.nvim_buf_is_valid(repl.buf) then
 		vim.api.nvim_buf_set_lines(repl.buf, 0, -1, false, { '' })
 		vim.bo[repl.buf].modified = false
@@ -375,9 +618,39 @@ local function run_range(buf, s, e)
 	})
 end
 
+-- The ∇ definition or «««…»»» string containing `row` (0-based), as
+-- first, last rows; nil if `row` is not inside one.
+local function block_at(buf, row)
+	local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+	local start, kind = nil, nil
+	for i, l in ipairs(lines) do
+		local r = i - 1
+		if kind == 'str' then
+			if l:find('»»»', 1, true) then
+				if row >= start and row <= r then return start, r end
+				start, kind = nil, nil
+			end
+		elseif kind == 'def' then
+			if l:match '^%s*∇%s*$' then
+				if row >= start and row <= r then return start, r end
+				start, kind = nil, nil
+			end
+		elseif l:match '^%s*∇%s*%S' then
+			start, kind = r, 'def'
+		elseif open_block { l } == '»»»' then
+			start, kind = r, 'str'
+		end
+		if r > row and not kind then return nil end
+	end
+	return nil
+end
+
 function M.run_line()
+	local buf = vim.api.nvim_get_current_buf()
 	local row = vim.api.nvim_win_get_cursor(0)[1] - 1
-	run_range(vim.api.nvim_get_current_buf(), row, row)
+	-- Inside a ∇ definition or a «««…»»» string: run the whole block.
+	local s, e = block_at(buf, row)
+	run_range(buf, s or row, e or row)
 end
 
 function M.run_selection()
@@ -503,7 +776,5 @@ function M.setup(opts)
 	vim.keymap.set('n', '<leader>ai', M.toggle, { desc = 'APL input toggle' })
 	vim.keymap.set('n', '<leader>ar', M.toggle_repl, { desc = 'APL REPL' })
 end
-
-M.setup()
 
 return M
